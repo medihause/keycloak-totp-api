@@ -146,8 +146,8 @@ Recommended run order:
    - scan the returned QR code (base64 in `qrCode`) with any Authenticator app,
    - paste `encoded_secret` into <https://totp.danhersam.com/> (handy for quick manual tests — no app install needed),
    - or run `oathtool --totp -b "$encoded_secret"` locally.
-3. **03 - Register TOTP** — replace `initialCode` with the code from step 2 and run within 5 minutes (TTL of the pending secret).
-4. **04 - Verify TOTP** — replace `code` with a fresh code from the same source (app, <https://totp.danhersam.com/>, or `oathtool`).
+3. **03 - Register TOTP** — `initialCode` is computed automatically from `encoded_secret` by the collection pre-request script (`dev/bruno/collection.bru`); run within 5 minutes (TTL of the pending secret). The options of step 2 remain usable for manual tests.
+4. **04 - Verify TOTP** — `code` is computed automatically too (code of the next 30 s window, since Keycloak rejects a code already consumed by step 3).
 5. **05 - List user credentials** — hits Keycloak's Admin REST API (`/admin/realms/.../users/{id}/credentials`), stashes the OTP credential id into `otp_credential_id`.
 6. **06 - Delete TOTP credential** — `DELETE` on the same endpoint using the stashed id. Requires `realm-management/manage-users`, already granted to `totp-api-admin` in the seeded realm.
 
