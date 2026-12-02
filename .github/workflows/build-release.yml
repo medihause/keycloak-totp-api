@@ -28,31 +28,30 @@ jobs:
           case "$TAG" in v*.*.*) ;; *) echo "::error::'$TAG' n'est pas un tag vX.Y.Z"; exit 1 ;; esac
 
       - name: 📥 Checkout sources
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
             fetch-depth: 0
             ref: ${{ env.TAG }}
 
       - name: 🔧 Setup Java with cache
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: "zulu"
           java-version: 21
           cache: "gradle"
 
-      - name: ✅ Grant gradlew permissions
-        run: chmod +x ./gradlew
-
       - name: 🛠️ Build with Gradle
         run: ./gradlew build shadowJar
 
       - name: 📦 Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: Release ${{ env.TAG }}
           tag_name: ${{ env.TAG }}
           generate_release_notes: true
           draft: false
           files: build/libs/keycloak-totp-api-*.jar
+          # Pas de release sans jar.
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
