@@ -16,7 +16,7 @@
 
 services:
     keycloak:
-        image: quay.io/keycloak/keycloak:26.0.6
+        image: quay.io/keycloak/keycloak:26.8.2
         container_name: keycloak-totp-api
         environment:
             KC_BOOTSTRAP_ADMIN_USERNAME: admin

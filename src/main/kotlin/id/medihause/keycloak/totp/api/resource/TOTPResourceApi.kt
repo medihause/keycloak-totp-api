@@ -38,6 +38,9 @@ class TOTPResourceApi(
         const val PENDING_TTL_SECONDS = 300L
         const val PENDING_FIELD_SECRET = "secret"
 
+        // Sans catégorie, successfulLogin est ignoré par Keycloak >= 26.8 (échecs jamais remis à zéro).
+        val OTP_CATEGORIES = setOf(OTPCredentialModel.TYPE)
+
         // Audit event detail keys (cohérent avec les conventions Keycloak)
         const val DETAIL_DEVICE = "device"
 
@@ -75,11 +78,11 @@ class TOTPResourceApi(
             ?: throw NotAuthorizedException("Token not valid")
 
         // Only service accounts can use this API
-        if (auth.user.serviceAccountClientLink == null) {
+        if (auth.user().serviceAccountClientLink == null) {
             throw NotAuthorizedException("User is not a service account")
         }
 
-        val realmAccess = auth.token.realmAccess
+        val realmAccess = auth.token().realmAccess
         if (realmAccess == null || !realmAccess.isUserInRole(MANAGE_TOTP_ROLE)) {
             throw NotAuthorizedException("Forbidden")
         }
@@ -95,7 +98,7 @@ class TOTPResourceApi(
             throw ForbiddenResponse("Cannot manage service account")
         }
 
-        return AuthContext(realm, user, auth.token.issuedFor)
+        return AuthContext(realm, user, auth.token().issuedFor)
     }
 
     private class NotFoundResponse : RuntimeException()
@@ -138,7 +141,7 @@ class TOTPResourceApi(
     fun generateTOTP(@PathParam("userId") userId: String): Response = withAuth(userId) { ctx ->
         val rawSecret = HmacOTP.generateSecret(secretLengthFromRealmPolicy(ctx.realm))
         val encodedSecret = Base32.encode(rawSecret.toByteArray(Charsets.UTF_8))
-        val qrCode = TotpUtils.qrCode(rawSecret, ctx.realm, ctx.user)
+        val qrCode = TotpUtils.qrCode(session, rawSecret, ctx.realm, ctx.user)
 
         // Mémoriser le secret en attente pour ce user (TTL court) afin que
         // /register ne puisse accepter qu'un secret réellement émis par /generate.
@@ -186,11 +189,11 @@ class TOTPResourceApi(
         )
 
         if (isValid) {
-            brute?.successfulLogin(ctx.realm, ctx.user, session.context.connection, session.context.uri)
+            brute?.successfulLogin(ctx.realm, ctx.user, session.context.connection, session.context.uri, OTP_CATEGORIES)
             event.success()
             ok("TOTP code is valid")
         } else {
-            brute?.failedLogin(ctx.realm, ctx.user, session.context.connection, session.context.uri)
+            brute?.failedLogin(ctx.realm, ctx.user, session.context.connection, session.context.uri, OTP_CATEGORIES)
             event.error(ERR_INVALID_CREDENTIALS)
             unauthorized("Invalid TOTP code")
         }

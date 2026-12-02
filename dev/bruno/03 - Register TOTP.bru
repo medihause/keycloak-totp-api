@@ -23,13 +23,15 @@ body:json {
   {
     "deviceName": "{{device_name}}",
     "encodedSecret": "{{encoded_secret}}",
-    "initialCode": "REPLACE_WITH_TOTP_FROM_AUTHENTICATOR",
+    "initialCode": "{{totp_code}}",
     "overwrite": true
   }
 }
 
 docs {
-  Pour générer `initialCode` :
+  `initialCode` est calculé automatiquement (`totp_code`, script de `collection.bru`)
+  à partir du secret émis par `02 - Generate TOTP`.
+  Pour le générer à la main à la place :
   - flashez le QR code retourné par `02 - Generate TOTP` dans une app Authenticator
   - OU collez `encoded_secret` dans https://totp.danhersam.com/ (test rapide sans installer d'app)
   - OU calculez le TOTP localement à partir de `encoded_secret` (Base32) avec un outil type `oathtool` :

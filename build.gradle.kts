@@ -8,10 +8,10 @@ plugins {
 group = "id.medihause"
 
 // Version SPI Keycloak ciblée. Lue depuis gradle.properties (`keycloakVersion`),
-// surchargable en CLI : `./gradlew shadowJar -PkeycloakVersion=26.6.0`.
+// surchargable en CLI : `./gradlew shadowJar -PkeycloakVersion=26.8.2`.
 val keycloakVersion: String by project
 val keycloakMajor: String = keycloakVersion.substringBefore('.')
-version = "1.2.0-kc$keycloakMajor"
+version = "1.3.0-kc$keycloakMajor"
 
 repositories { mavenCentral() }
 

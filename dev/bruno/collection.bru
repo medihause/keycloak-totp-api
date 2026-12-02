@@ -1,0 +1,22 @@
+script:pre-request {
+  // Calcule les codes TOTP à partir du secret émis par `02 - Generate TOTP`,
+  // pour que 03 et 04 tournent sans saisie manuelle (y compris via `bru run`).
+  // shortcut: SHA1 / 6 chiffres / 30 s uniquement (politique OTP du realm de dev), à adapter si elle change.
+  const CryptoJS = require("crypto-js");
+  const secret = bru.getEnvVar("encoded_secret");
+  if (secret) {
+    const bits = secret.replace(/=+$/, "").split("")
+      .map(c => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("");
+    const keyHex = bits.match(/.{8}/g).map(b => parseInt(b, 2).toString(16).padStart(2, "0")).join("");
+    const totp = (offset) => {
+      const counter = (Math.floor(Date.now() / 30000) + offset).toString(16).padStart(16, "0");
+      const mac = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(counter), CryptoJS.enc.Hex.parse(keyHex)).toString();
+      const o = parseInt(mac.slice(-1), 16) * 2;
+      return String((parseInt(mac.substr(o, 8), 16) & 0x7fffffff) % 1e6).padStart(6, "0");
+    };
+    bru.setVar("totp_code", totp(0));
+    // Keycloak refuse de rejouer un code déjà consommé : 04 utilise le code de la
+    // fenêtre suivante (accepté grâce au look-ahead du realm).
+    bru.setVar("totp_code_next", totp(1));
+  }
+}

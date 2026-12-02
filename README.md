@@ -12,13 +12,13 @@ This Keycloak extension enables generating, registering, and verifying TOTP (Tim
 
 ## Compatibility
 
-**Supported: Keycloak 26.x only** (built and tested against `26.0.6` SPI, ABI-compatible across 26.0 → 26.6).
+**Supported: Keycloak 26.x only** (built and tested against `26.8.2`). Jars from `1.3.0` on are **not** ABI-compatible with Keycloak 26.2 and older (`BruteForceProtector`, `AuthResult` and `TotpUtils` signatures changed) and jars up to `1.2.0` break `/verify` on 26.8: swap the jar at the same time as the Keycloak image.
 
 Older majors (≤ 25) are no longer supported — Jakarta / SPI changes between majors are intrusive enough that we don't maintain compatibility shims. If you need an older target, fork from a previous tag.
 
 Requires **JDK 21+** at runtime, Gradle **9.1+** to build.
 
-The targeted Keycloak SPI version lives in [`gradle.properties`](./gradle.properties) (`keycloakVersion`). It can be bumped to any 26.x patch with `./gradlew shadowJar -PkeycloakVersion=26.Y.Z`; the produced jar version stays `1.2.0-kc26`.
+The targeted Keycloak SPI version lives in [`gradle.properties`](./gradle.properties) (`keycloakVersion`). It can be bumped to a later 26.x release with `./gradlew shadowJar -PkeycloakVersion=26.Y.Z`; the produced jar version stays `1.3.0-kc26`.
 
 ## Building the Project
 
@@ -41,7 +41,7 @@ This will create a JAR file in the `build/libs` directory.
 ### Downloading the Extension
 
 1. Go to the [Releases](https://github.com/vdeville/keycloak-totp-api/releases) page of this repository.
-2. Download the latest release, making sure to choose the JAR file with the 'all' suffix (e.g., `keycloak-totp-api-1.0.0-all.jar`), as it includes all necessary dependencies.
+2. Download the JAR of the latest release (e.g., `keycloak-totp-api-1.3.0-kc26.jar`); it already bundles its only runtime dependency (Kotlin stdlib). Check the [compatibility](#compatibility) note first: the jar must match your Keycloak version.
 
 ### Installing the Extension
 
@@ -62,7 +62,7 @@ When using Docker, you need to make the extension available to the Keycloak cont
    
    Add this volume mount to your Docker run command or docker-compose file:
    ```
-   -v /path/to/keycloak-totp-api-1.0.0-all.jar:/opt/keycloak/providers/keycloak-totp-api-1.0.0-all.jar
+   -v /path/to/keycloak-totp-api-1.3.0-kc26.jar:/opt/keycloak/providers/keycloak-totp-api-1.3.0-kc26.jar
    ```
 
    OR
@@ -71,7 +71,7 @@ When using Docker, you need to make the extension available to the Keycloak cont
    
    If you're building a custom Keycloak image, add this line to your Dockerfile:
    ```
-   COPY keycloak-totp-api-1.0.0-all.jar /opt/keycloak/providers/
+   COPY keycloak-totp-api-1.3.0-kc26.jar /opt/keycloak/providers/
    ```
 
 After adding the extension, make sure to build the Keycloak image if you're using a custom Dockerfile.
@@ -104,7 +104,7 @@ A `compose.yaml` is provided to run Keycloak with the freshly built `.jar` mount
 
 The compose file mounts the **whole `build/libs/` directory** into `/opt/keycloak/providers/` (read-only). Keycloak loads every `*.jar` it finds there, so always prefix with `clean` to avoid leaving stale versions alongside the fresh one. After rebuilding, `docker compose restart keycloak` reloads the extension.
 
-The output filename embeds the version: `build/libs/keycloak-totp-api-<version>.jar` (e.g. `keycloak-totp-api-1.2.0-kc26.jar`). That is the file attached to GitHub releases by the CI.
+The output filename embeds the version: `build/libs/keycloak-totp-api-<version>.jar` (e.g. `keycloak-totp-api-1.3.0-kc26.jar`). That is the file attached to GitHub releases by the CI.
 
 ### 2. Start Keycloak
 
@@ -146,8 +146,8 @@ Recommended run order:
    - scan the returned QR code (base64 in `qrCode`) with any Authenticator app,
    - paste `encoded_secret` into <https://totp.danhersam.com/> (handy for quick manual tests — no app install needed),
    - or run `oathtool --totp -b "$encoded_secret"` locally.
-3. **03 - Register TOTP** — replace `initialCode` with the code from step 2 and run within 5 minutes (TTL of the pending secret).
-4. **04 - Verify TOTP** — replace `code` with a fresh code from the same source (app, <https://totp.danhersam.com/>, or `oathtool`).
+3. **03 - Register TOTP** — `initialCode` is computed automatically from `encoded_secret` by the collection pre-request script (`dev/bruno/collection.bru`); run within 5 minutes (TTL of the pending secret). The options of step 2 remain usable for manual tests.
+4. **04 - Verify TOTP** — `code` is computed automatically too (code of the next 30 s window, since Keycloak rejects a code already consumed by step 3).
 5. **05 - List user credentials** — hits Keycloak's Admin REST API (`/admin/realms/.../users/{id}/credentials`), stashes the OTP credential id into `otp_credential_id`.
 6. **06 - Delete TOTP credential** — `DELETE` on the same endpoint using the stashed id. Requires `realm-management/manage-users`, already granted to `totp-api-admin` in the seeded realm.
 
@@ -230,7 +230,7 @@ GET    {{BASE_URL}}/admin/realms/{{REALM}}/users/{{USER_ID}}/credentials
 DELETE {{BASE_URL}}/admin/realms/{{REALM}}/users/{{USER_ID}}/credentials/{{CREDENTIAL_ID}}
 ```
 
-Use the first call to list credentials and pick the `id` of the OTP entry (filter on `type == "otp"`), then `DELETE` it. The caller needs the `manage-users` client role on the `realm-management` client (not `manage-totp`, which only governs this extension). In the seeded `totp-test` realm, `totp-api-admin` already gets `realm-management/manage-users` and `view-users` so requests 05/06 in the Bruno collection work out of the box — when wiring this against a real environment, grant those client roles explicitly to whichever service account needs to delete credentials.
+Use the first call to list credentials and pick the `id` of the OTP entry (filter on `type == "otp"`), then `DELETE` it. Since Keycloak 26.8 the Admin REST API also requires the `kc-admin-api` client scope on the calling client (default or requested with `scope=kc-admin-api`), otherwise it answers `401`. The caller needs the `manage-users` client role on the `realm-management` client (not `manage-totp`, which only governs this extension). In the seeded `totp-test` realm, `totp-api-admin` already gets `realm-management/manage-users` and `view-users` so requests 05/06 in the Bruno collection work out of the box — when wiring this against a real environment, grant those client roles explicitly to whichever service account needs to delete credentials.
 
 ## Authentication
 

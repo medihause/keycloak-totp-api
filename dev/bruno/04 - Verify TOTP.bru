@@ -22,13 +22,16 @@ headers {
 body:json {
   {
     "deviceName": "{{device_name}}",
-    "code": "REPLACE_WITH_CURRENT_TOTP"
+    "code": "{{totp_code_next}}"
   }
 }
 
 docs {
-  Récupère le code courant depuis la même source que `03 - Register TOTP` :
-  app Authenticator, https://totp.danhersam.com/, ou `oathtool --totp -b "$ENCODED_SECRET"`.
+  `code` est calculé automatiquement (`totp_code_next`, script de `collection.bru`) :
+  c'est le code de la fenêtre de 30 s suivante, car Keycloak refuse un code déjà
+  consommé par `03 - Register TOTP`.
+  Pour tester à la main : app Authenticator, https://totp.danhersam.com/,
+  ou `oathtool --totp -b "$ENCODED_SECRET"`.
 }
 
 tests {
