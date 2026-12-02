@@ -12,13 +12,13 @@ This Keycloak extension enables generating, registering, and verifying TOTP (Tim
 
 ## Compatibility
 
-**Supported: Keycloak 26.x only** (built and tested against `26.0.6` SPI, ABI-compatible across 26.0 → 26.6).
+**Supported: Keycloak 26.x only** (built and tested against `26.8.2`). Jars from `1.3.0` on are **not** ABI-compatible with Keycloak 26.2 and older (`BruteForceProtector`, `AuthResult` and `TotpUtils` signatures changed) and jars up to `1.2.0` break `/verify` on 26.8: swap the jar at the same time as the Keycloak image.
 
 Older majors (≤ 25) are no longer supported — Jakarta / SPI changes between majors are intrusive enough that we don't maintain compatibility shims. If you need an older target, fork from a previous tag.
 
 Requires **JDK 21+** at runtime, Gradle **9.1+** to build.
 
-The targeted Keycloak SPI version lives in [`gradle.properties`](./gradle.properties) (`keycloakVersion`). It can be bumped to any 26.x patch with `./gradlew shadowJar -PkeycloakVersion=26.Y.Z`; the produced jar version stays `1.2.0-kc26`.
+The targeted Keycloak SPI version lives in [`gradle.properties`](./gradle.properties) (`keycloakVersion`). It can be bumped to a later 26.x release with `./gradlew shadowJar -PkeycloakVersion=26.Y.Z`; the produced jar version stays `1.3.0-kc26`.
 
 ## Building the Project
 
@@ -104,7 +104,7 @@ A `compose.yaml` is provided to run Keycloak with the freshly built `.jar` mount
 
 The compose file mounts the **whole `build/libs/` directory** into `/opt/keycloak/providers/` (read-only). Keycloak loads every `*.jar` it finds there, so always prefix with `clean` to avoid leaving stale versions alongside the fresh one. After rebuilding, `docker compose restart keycloak` reloads the extension.
 
-The output filename embeds the version: `build/libs/keycloak-totp-api-<version>.jar` (e.g. `keycloak-totp-api-1.2.0-kc26.jar`). That is the file attached to GitHub releases by the CI.
+The output filename embeds the version: `build/libs/keycloak-totp-api-<version>.jar` (e.g. `keycloak-totp-api-1.3.0-kc26.jar`). That is the file attached to GitHub releases by the CI.
 
 ### 2. Start Keycloak
 
@@ -230,7 +230,7 @@ GET    {{BASE_URL}}/admin/realms/{{REALM}}/users/{{USER_ID}}/credentials
 DELETE {{BASE_URL}}/admin/realms/{{REALM}}/users/{{USER_ID}}/credentials/{{CREDENTIAL_ID}}
 ```
 
-Use the first call to list credentials and pick the `id` of the OTP entry (filter on `type == "otp"`), then `DELETE` it. The caller needs the `manage-users` client role on the `realm-management` client (not `manage-totp`, which only governs this extension). In the seeded `totp-test` realm, `totp-api-admin` already gets `realm-management/manage-users` and `view-users` so requests 05/06 in the Bruno collection work out of the box — when wiring this against a real environment, grant those client roles explicitly to whichever service account needs to delete credentials.
+Use the first call to list credentials and pick the `id` of the OTP entry (filter on `type == "otp"`), then `DELETE` it. Since Keycloak 26.8 the Admin REST API also requires the `kc-admin-api` client scope on the calling client (default or requested with `scope=kc-admin-api`), otherwise it answers `401`. The caller needs the `manage-users` client role on the `realm-management` client (not `manage-totp`, which only governs this extension). In the seeded `totp-test` realm, `totp-api-admin` already gets `realm-management/manage-users` and `view-users` so requests 05/06 in the Bruno collection work out of the box — when wiring this against a real environment, grant those client roles explicitly to whichever service account needs to delete credentials.
 
 ## Authentication
 

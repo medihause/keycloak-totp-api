@@ -11,7 +11,7 @@ group = "id.medihause"
 // surchargable en CLI : `./gradlew shadowJar -PkeycloakVersion=26.6.0`.
 val keycloakVersion: String by project
 val keycloakMajor: String = keycloakVersion.substringBefore('.')
-version = "1.2.0-kc$keycloakMajor"
+version = "1.3.0-kc$keycloakMajor"
 
 repositories { mavenCentral() }
 
