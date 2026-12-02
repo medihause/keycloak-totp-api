@@ -4,17 +4,34 @@ on:
   push:
     tags:
       - "v*.*.*"
+  # Lancement manuel (onglet Actions > Run workflow) pour publier un tag existant.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag à publier (ex. v1.3.0-kc26). Vide = le tag choisi dans « Use workflow from »."
+        required: false
+
+# softprops/action-gh-release crée la release avec GITHUB_TOKEN.
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   build_and_release:
     runs-on: ubuntu-latest
 
     steps:
+      - name: 🔎 Check tag
+        run: |
+          case "$TAG" in v*.*.*) ;; *) echo "::error::'$TAG' n'est pas un tag vX.Y.Z"; exit 1 ;; esac
+
       - name: 📥 Checkout sources
         uses: actions/checkout@v4
         with:
             fetch-depth: 0
-            ref: ${{ github.ref }}
+            ref: ${{ env.TAG }}
 
       - name: 🔧 Setup Java with cache
         uses: actions/setup-java@v4
@@ -32,9 +49,8 @@ jobs:
       - name: 📦 Create Release
         uses: softprops/action-gh-release@v2
         with:
-          name: Release ${{ github.ref_name }}
-          tag_name: ${{ github.ref_name }}
-          target_commitish: ${{ github.sha }}
+          name: Release ${{ env.TAG }}
+          tag_name: ${{ env.TAG }}
           generate_release_notes: true
           draft: false
           files: build/libs/keycloak-totp-api-*.jar
