@@ -41,7 +41,7 @@ This will create a JAR file in the `build/libs` directory.
 ### Downloading the Extension
 
 1. Go to the [Releases](https://github.com/vdeville/keycloak-totp-api/releases) page of this repository.
-2. Download the latest release, making sure to choose the JAR file with the 'all' suffix (e.g., `keycloak-totp-api-1.0.0-all.jar`), as it includes all necessary dependencies.
+2. Download the JAR of the latest release (e.g., `keycloak-totp-api-1.3.0-kc26.jar`); it already bundles its only runtime dependency (Kotlin stdlib). Check the [compatibility](#compatibility) note first: the jar must match your Keycloak version.
 
 ### Installing the Extension
 
@@ -62,7 +62,7 @@ When using Docker, you need to make the extension available to the Keycloak cont
    
    Add this volume mount to your Docker run command or docker-compose file:
    ```
-   -v /path/to/keycloak-totp-api-1.0.0-all.jar:/opt/keycloak/providers/keycloak-totp-api-1.0.0-all.jar
+   -v /path/to/keycloak-totp-api-1.3.0-kc26.jar:/opt/keycloak/providers/keycloak-totp-api-1.3.0-kc26.jar
    ```
 
    OR
@@ -71,7 +71,7 @@ When using Docker, you need to make the extension available to the Keycloak cont
    
    If you're building a custom Keycloak image, add this line to your Dockerfile:
    ```
-   COPY keycloak-totp-api-1.0.0-all.jar /opt/keycloak/providers/
+   COPY keycloak-totp-api-1.3.0-kc26.jar /opt/keycloak/providers/
    ```
 
 After adding the extension, make sure to build the Keycloak image if you're using a custom Dockerfile.
