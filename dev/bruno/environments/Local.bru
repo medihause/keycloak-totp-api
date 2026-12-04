@@ -1,0 +1,14 @@
+vars {
+  base_url: http://localhost:8080
+  realm: totp-test
+  client_id: totp-api-admin
+  client_secret: totp-api-admin-secret
+  user_id: 11111111-1111-1111-1111-111111111111
+  device_name: bruno-device
+}
+
+vars:secret [
+  access_token,
+  encoded_secret,
+  otp_credential_id
+]

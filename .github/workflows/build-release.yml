@@ -4,39 +4,54 @@ on:
   push:
     tags:
       - "v*.*.*"
+  # Lancement manuel (onglet Actions > Run workflow) pour publier un tag existant.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag à publier (ex. v1.3.0-kc26). Vide = le tag choisi dans « Use workflow from »."
+        required: false
+
+# softprops/action-gh-release crée la release avec GITHUB_TOKEN.
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 jobs:
   build_and_release:
     runs-on: ubuntu-latest
 
     steps:
+      - name: 🔎 Check tag
+        run: |
+          case "$TAG" in v*.*.*) ;; *) echo "::error::'$TAG' n'est pas un tag vX.Y.Z"; exit 1 ;; esac
+
       - name: 📥 Checkout sources
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
             fetch-depth: 0
-            ref: ${{ github.ref }}
+            ref: ${{ env.TAG }}
 
       - name: 🔧 Setup Java with cache
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: "zulu"
           java-version: 21
           cache: "gradle"
 
-      - name: ✅ Grant gradlew permissions
-        run: chmod +x ./gradlew
-
       - name: 🛠️ Build with Gradle
         run: ./gradlew build shadowJar
 
       - name: 📦 Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
-          name: Release ${{ github.ref_name }}
-          tag_name: ${{ github.ref_name }}
-          target_commitish: ${{ github.sha }}
+          name: Release ${{ env.TAG }}
+          tag_name: ${{ env.TAG }}
           generate_release_notes: true
           draft: false
-          files: build/libs/keycloak-totp-api.jar
+          files: build/libs/keycloak-totp-api-*.jar
+          # Pas de release sans jar.
+          fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

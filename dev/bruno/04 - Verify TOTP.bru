@@ -1,0 +1,41 @@
+meta {
+  name: 04 - Verify TOTP
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{base_url}}/realms/{{realm}}/totp-api/{{user_id}}/verify
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{access_token}}
+}
+
+headers {
+  Content-Type: application/json
+  Accept: application/json
+}
+
+body:json {
+  {
+    "deviceName": "{{device_name}}",
+    "code": "{{totp_code_next}}"
+  }
+}
+
+docs {
+  `code` est calculé automatiquement (`totp_code_next`, script de `collection.bru`) :
+  c'est le code de la fenêtre de 30 s suivante, car Keycloak refuse un code déjà
+  consommé par `03 - Register TOTP`.
+  Pour tester à la main : app Authenticator, https://totp.danhersam.com/,
+  ou `oathtool --totp -b "$ENCODED_SECRET"`.
+}
+
+tests {
+  test("status 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}
